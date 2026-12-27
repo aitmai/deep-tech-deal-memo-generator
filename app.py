@@ -7,6 +7,7 @@ from datetime import datetime, timezone, timedelta
 from flask import Flask, render_template, request, jsonify, Response, stream_with_context
 from dotenv import load_dotenv
 import anthropic
+from risk_scoring import calculate_composite_risk
 
 def clog(msg):
     """Force-flush cache debug messages to Render logs."""
@@ -445,16 +446,8 @@ Be specific with real numbers. Plain text, under 150 words."""
         log("Scoring deep tech risk framework...")
         weights = SECTOR_WEIGHTS[sector]
         risk_scores = memo.get("risk_scores", {})
-        composite = 0
-        for dim, w in weights.items():
-            raw = risk_scores.get(dim, {})
-            score = raw.get("score", 3) if isinstance(raw, dict) else 3
-            try:
-                score = float(score)
-                score = max(1.0, min(5.0, score))  # clamp to valid range
-            except (TypeError, ValueError):
-                score = 3.0
-            composite += score * w
+        composite = calculate_composite_risk(risk_scores, weights)
+        composite = round(composite, 2)
 
         with state_lock:
             state["sections"] = memo
