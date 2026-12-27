@@ -189,3 +189,16 @@ deep-tech-deal-memo-generator/
 ## License
 
 MIT © 2026 aitmai
+
+
+## Run tests
+
+The sector-weighted composite risk calculation has a small, dependency-free unit test suite:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The calculation normalizes each sector's configured weights by their total, keeping the
+composite risk score on the documented 1–5 scale even when a sector's weights do not
+sum to exactly 1.0.
