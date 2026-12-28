@@ -485,25 +485,66 @@ def index():
     return render_template("index.html")
 
 
+
 @app.route("/run", methods=["POST"])
 def run():
-    data = request.json
-    company = data.get("company", "").strip()
+    # Validate JSON request body
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "A valid JSON object is required"}), 400
+
+    # Validate company name
+    company = data.get("company")
+
+    if not isinstance(company, str) or not company.strip():
+        return jsonify({"error": "Company name is required"}), 400
+
+    company = company.strip()
+
+    # Validate sector
     sector = data.get("sector", "AI")
-    extra_info = data.get("extra_info", "").strip()
+
+    if not isinstance(sector, str) or sector not in SECTOR_CONTEXT:
+        return jsonify({
+            "error": "Invalid sector. Choose a supported sector."
+        }), 400
+
+    # Validate research mode
     research_mode = data.get("research_mode", "haiku")
+    valid_modes = {"haiku", "standard", "sonnet"}
+
+    if not isinstance(research_mode, str) or research_mode not in valid_modes:
+        return jsonify({
+            "error": "Invalid research mode. Choose haiku, standard, or sonnet."
+        }), 400
+
+    # Validate optional fields
+    extra_info = data.get("extra_info", "")
+
+    if not isinstance(extra_info, str):
+        return jsonify({"error": "Additional context must be a string"}), 400
+
     force_refresh = data.get("force_refresh", False)
 
-    if not company:
-        return jsonify({"error": "Company name required"}), 400
+    if not isinstance(force_refresh, bool):
+        return jsonify({"error": "force_refresh must be a boolean"}), 400
 
+    # Prevent multiple simultaneous analyses
     with state_lock:
         if state["status"] == "running":
             return jsonify({"error": "Analysis already running"}), 409
 
-    t = threading.Thread(target=run_memo, args=(company, sector, extra_info, research_mode, force_refresh), daemon=True)
+    # Start analysis only after successful validation
+    t = threading.Thread(
+        target=run_memo,
+        args=(company, sector, extra_info.strip(), research_mode, force_refresh),
+        daemon=True
+    )
     t.start()
-    return jsonify({"ok": True})
+
+    return jsonify({"ok": True}), 200
+
 
 
 @app.route("/status")
